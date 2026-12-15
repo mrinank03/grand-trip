@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grand Trip Atlas</title>
+<meta name="claude:search" content="Grand Trip Atlas is an interactive 3D map of New York City styled like an open-world game, with a 16-day winter trip laid out as missions. Pick a day to see its stops, walking route, objectives and food, tick things off, and track bookings, collectibles, spending and progress. Sunset-pink map, neon route line, game-style blips. Trip planner, itinerary map, travel app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d0a35">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grand Trip">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-tab="map">
+<div id="map" aria-label="Map of New York City"></div>
+
+<header id="top">
+  <div class="brand">Grand Trip <span>New York</span></div>
+  <nav id="tabs" aria-label="Sections"></nav>
+  <div id="hud" aria-live="off"></div>
+</header>
+
+<aside id="panel" aria-label="Mission details">
+  <button id="grab" aria-label="Resize panel"><i></i></button>
+  <div id="detail"></div>
+</aside>
+<div id="days" role="tablist" aria-label="Days"></div>
+<div id="tools"></div>
+<main id="page" hidden></main>
+<div id="toast" role="status"></div>
+<div id="passed" hidden></div>
+<div id="pop" hidden></div>
+
+<div id="title">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1463"/><stop offset=".3" stop-color="#a02a86"/><stop offset=".58" stop-color="#ff5d7a"/><stop offset=".82" stop-color="#ff9d6c"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8f74"/><stop offset=".35" stop-color="#b8357f"/><stop offset="1" stop-color="#1d0a35"/></linearGradient>
+<linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffb46b"/></linearGradient></defs>
+<path d="M0 0H1600V740H0z" fill="url(#s)"/><circle cx="1090" cy="560" r="150" fill="#ffd08a" opacity=".28"/><circle cx="1090" cy="560" r="112" fill="url(#u)"/>
+<g fill="#ffc3a0" opacity=".55"><path d="M120 330q90-26 190-8 80-34 170 0 90-8 130 14-240 14-490-6z"/><path d="M960 250q110-30 210-6 90-26 190 8 60 0 96 14-260 10-496-16z"/><path d="M620 440q80-20 160-4 60-18 120 4-140 12-280 0z"/></g><path d="M-20 740V644H-8V626H17V644H29V655H61V676H88V664H100V646H126V664H138V629H185V641H231V638H280V598H312V668H365V663H378V645H405V663H418V601H450V631L475 609L500 631V612H513V594H539V612H552V622H601V639H644V651H690V587L713 565L737 587V533H773V528H812V519H839V512H871V586H924V658H931V640H947V658H954V579H984V664H996V646H1022V664H1034V608H1066V553H1094V609H1123V577H1162V667L1176 645L1190 667V637H1237V594H1267V576H1304V609H1354V605H1401V632H1443V675H1491V650H1498V632H1514V650H1521V631H1550V664H1562V646H1586V664H1598V625H1629V740Z" fill="#c8417f"/><path d="M-20 740V631H-12V613H7V631H15V674H26V656H48V674H59V592H110V646H150V559H193V559H209V541H243V559H259V595H269V577H292V595H302V575H317V557H348V575H363V641H373V623H393V641H403V633H445V531H503V598H514V580H536V598H547V506H593V487H605V469H632V487H644V608H703V560H751V557H805V593H839V530H848V512H869V530H878V518H889V500H913V518H924V511H938V493H967V511H981V532H1051V600H1114V537H1129V519H1161V537H1176V510H1224V519H1236V501H1263V519H1275V559H1345V630H1392V533H1457V632H1510V577L1538 555L1567 577V601H1622V740Z" fill="#7d2478"/><path d="M-5 652h4v6h-4zM-14 665h4v6h-4zM21 682h4v6h-4zM48 682h4v6h-4zM83 722h4v6h-4zM92 618h4v6h-4zM125 685h4v6h-4zM125 685h4v6h-4zM183 663h4v6h-4zM174 598h4v6h-4zM208 710h4v6h-4zM199 567h4v6h-4zM265 642h4v6h-4zM283 668h4v6h-4zM335 622h4v6h-4zM308 687h4v6h-4zM369 649h4v6h-4zM369 701h4v6h-4zM418 672h4v6h-4zM409 659h4v6h-4zM478 700h4v6h-4zM460 622h4v6h-4zM509 658h4v6h-4zM527 684h4v6h-4zM580 597h4v6h-4zM571 688h4v6h-4zM635 690h4v6h-4zM599 599h4v6h-4zM686 686h4v6h-4zM659 686h4v6h-4zM736 703h4v6h-4zM709 703h4v6h-4zM757 583h4v6h-4zM793 596h4v6h-4zM829 632h4v6h-4zM811 697h4v6h-4zM854 629h4v6h-4zM863 707h4v6h-4zM902 565h4v6h-4zM911 552h4v6h-4zM939 558h4v6h-4zM948 610h4v6h-4zM1041 649h4v6h-4zM987 675h4v6h-4zM1075 665h4v6h-4zM1102 717h4v6h-4zM1120 597h4v6h-4zM1120 662h4v6h-4zM1191 692h4v6h-4zM1182 549h4v6h-4zM1257 566h4v6h-4zM1239 670h4v6h-4zM1308 689h4v6h-4zM1290 637h4v6h-4zM1360 708h4v6h-4zM1378 682h4v6h-4zM1425 663h4v6h-4zM1434 559h4v6h-4zM1481 723h4v6h-4zM1490 710h4v6h-4zM1552 723h4v6h-4zM1516 723h4v6h-4zM1573 692h4v6h-4zM1582 692h4v6h-4z" fill="#ffb98a"/><g fill="#541a66"><path d="M610 740V470H622V420H634V372H642V346H647V268H651V346H656V372H664V420H676V470H688V740Z"/><path d="M812 740V520H820V452Q838 404 840 330Q842 404 860 452V520H868V740Z"/><path d="M345 740L352 420L372 396L392 420L399 740Z"/><path d="M370 396V300H374V396Z"/><path d="M960 740V400L984 376V740Z"/><path d="M742 740V338H762V740Z"/></g>
+<path d="M352 420L372 396V740H345Z" fill="#6f2473"/><path d="M822 452q16-14 36 0M824 466q16-14 33 0M826 480q14-12 29 0" stroke="#ffc58f" stroke-width="3" fill="none"/><path d="M644 372h10v100h-10z" fill="#ff7f8a"/><path d="M-20 740V673H43V683H88V680H104V662H137V680H153V691H206V698H225V680H266V698H285V617H301V599H335V617H351V680H434V610H479V620H534V672H608V681H618V663H641V681H651V632H671V614H711V632H731V646L759 624L787 646V677H802V659H835V677H850V581H861V563H883V581H894V668H904V650H925V668H935V601H1008V555H1090V634H1109V616H1148V634H1167V627H1177V609H1197V627H1207V629H1224V611H1260V629H1277V617H1321V666H1366V622H1414V606H1472V691H1532V659H1552V641H1595V659H1615V672H1681V740Z" fill="#35104f"/><path d="M22 699h4v6h-4zM31 725h4v6h-4zM22 712h4v6h-4zM13 725h4v6h-4zM49 709h4v6h-4zM76 722h4v6h-4zM58 709h4v6h-4zM49 722h4v6h-4zM112 701h4v6h-4zM130 701h4v6h-4zM121 714h4v6h-4zM121 714h4v6h-4zM168 717h4v6h-4zM168 717h4v6h-4zM177 717h4v6h-4zM177 730h4v6h-4zM257 719h4v6h-4zM266 719h4v6h-4zM248 719h4v6h-4zM266 719h4v6h-4zM336 677h4v6h-4zM318 677h4v6h-4zM318 716h4v6h-4zM309 677h4v6h-4zM411 719h4v6h-4zM375 706h4v6h-4zM384 719h4v6h-4zM384 706h4v6h-4zM449 675h4v6h-4zM458 714h4v6h-4zM440 701h4v6h-4zM467 662h4v6h-4zM494 724h4v6h-4zM521 711h4v6h-4zM485 685h4v6h-4zM494 646h4v6h-4zM558 711h4v6h-4zM549 711h4v6h-4zM567 711h4v6h-4zM576 711h4v6h-4zM632 702h4v6h-4zM614 702h4v6h-4zM614 702h4v6h-4zM614 715h4v6h-4zM720 666h4v6h-4zM693 679h4v6h-4zM693 679h4v6h-4zM702 666h4v6h-4zM755 701h4v6h-4zM773 662h4v6h-4zM773 688h4v6h-4zM737 662h4v6h-4zM793 724h4v6h-4zM802 724h4v6h-4zM838 685h4v6h-4zM829 724h4v6h-4zM865 680h4v6h-4zM874 680h4v6h-4zM856 641h4v6h-4zM865 602h4v6h-4zM909 689h4v6h-4zM918 702h4v6h-4zM900 689h4v6h-4zM909 676h4v6h-4zM968 666h4v6h-4zM950 666h4v6h-4zM977 679h4v6h-4zM950 640h4v6h-4zM1023 659h4v6h-4zM1014 581h4v6h-4zM1068 646h4v6h-4zM1032 633h4v6h-4zM1150 694h4v6h-4zM1132 655h4v6h-4zM1150 694h4v6h-4zM1141 694h4v6h-4zM1182 713h4v6h-4zM1182 687h4v6h-4zM1173 674h4v6h-4zM1173 687h4v6h-4zM1213 650h4v6h-4zM1222 637h4v6h-4zM1249 702h4v6h-4zM1249 689h4v6h-4zM1292 656h4v6h-4zM1292 708h4v6h-4zM1301 708h4v6h-4zM1301 695h4v6h-4zM1345 718h4v6h-4zM1354 692h4v6h-4zM1345 692h4v6h-4zM1336 705h4v6h-4zM1390 648h4v6h-4zM1399 674h4v6h-4zM1372 648h4v6h-4zM1372 687h4v6h-4zM1429 632h4v6h-4zM1456 697h4v6h-4zM1420 723h4v6h-4zM1438 671h4v6h-4zM1514 717h4v6h-4zM1496 717h4v6h-4zM1505 730h4v6h-4zM1478 730h4v6h-4zM1601 667h4v6h-4zM1601 693h4v6h-4zM1592 680h4v6h-4zM1574 693h4v6h-4zM1621 724h4v6h-4zM1666 698h4v6h-4zM1666 724h4v6h-4zM1666 698h4v6h-4z" fill="#ffcf8f"/><path d="M0 740H1600V1000H0z" fill="url(#w)"/><path d="M1079 748h20v2h-20zM1092 748h20v2h-20zM1089 749h21v2h-21zM1084 750h22v2h-22zM1093 751h22v2h-22zM1063 752h23v2h-23zM1061 753h24v2h-24zM1091 755h25v2h-25zM1102 756h26v2h-26zM1052 758h28v2h-28zM1051 760h29v2h-29zM1113 762h30v2h-30zM1059 764h32v2h-32zM1061 766h34v2h-34zM1079 768h35v2h-35zM1078 770h36v2h-36zM1089 773h39v2h-39zM1017 775h40v2h-40zM1067 777h42v2h-42zM1085 780h44v2h-44zM1071 783h46v2h-46zM1103 785h48v2h-48zM1022 788h50v2h-50zM1136 791h52v3h-52zM1053 794h54v3h-54zM1000 797h57v3h-57zM1147 800h59v3h-59zM1051 803h61v3h-61zM988 806h64v3h-64zM1146 809h66v3h-66zM1085 812h68v3h-68zM1092 815h70v3h-70zM984 819h73v3h-73zM1060 822h76v3h-76zM980 825h78v3h-78zM1160 829h81v3h-81zM949 832h83v3h-83zM951 836h86v3h-86zM975 839h88v3h-88zM1041 843h91v4h-91zM1054 847h94v4h-94zM1177 851h97v4h-97zM1131 854h100v4h-100zM1155 858h102v4h-102zM1146 862h106v4h-106zM1153 866h108v4h-108zM1013 870h112v4h-112zM1167 874h114v4h-114zM1144 878h118v4h-118zM1172 882h120v4h-120zM1162 886h124v4h-124zM977 891h127v5h-127zM891 895h130v5h-130zM1041 899h133v5h-133zM842 903h136v5h-136zM1098 908h140v5h-140zM1053 912h143v5h-143zM997 917h147v5h-147zM1139 921h150v5h-150zM974 925h153v5h-153zM1195 930h156v5h-156zM949 935h160v5h-160zM1090 939h163v5h-163zM919 944h167v6h-167zM1254 949h171v6h-171zM1068 953h174v6h-174zM1140 958h178v6h-178zM876 963h181v6h-181zM887 968h185v6h-185zM936 973h189v6h-189z" fill="#ffe0a3" opacity=".75"/><g fill="#1d0a35"><path d="M1302 1000V560h18v-14h60v14h18v440h-22V700q0-34-17-44-17 10-17 44v300h-10V700q0-34-5-44-11 10-11 44v300z"/><path d="M1000 884H1600V902H1000z"/></g>
+<path d="M1000 884Q1200 850 1350 552Q1440 760 1600 806" fill="none" stroke="#1d0a35" stroke-width="7"/><path d="M1058 884V867M1096 884V850M1133 884V827M1166 884V802M1194 884V777M1222 884V748M1245 884V719M1268 884V689M1288 884V660M1307 884V630M1384 884V621M1410 884V662M1437 884V698M1467 884V729M1499 884V755M1532 884V777M1568 884V795" stroke="#1d0a35" stroke-width="3"/><g fill="#1d0a35"><path d="M90 1000l16-96h168l16 96z"/><path d="M128 904l10-120h104l10 120z"/><path d="M120 784h140v-16H120z"/>
+<path d="M150 768q4-90 16-150 4-34 12-46l-34-92 14-8 34 70q12-8 22 0 20 10 22 46l8 30-8 42q4 60 8 108z"/><circle cx="196" cy="514" r="17"/><path d="M178 504l-14-14 20 6-6-22 14 17 4-25 6 25 13-17-5 22 19-6-13 15z"/><path d="M134 476h26l-4-16h-18z"/></g><path d="M147 460q-16-18 0-40 18 20 2 40z" fill="#ffd27a"/><path d="M222 612l22-6 8 44-22 5z" fill="#1d0a35"/></svg>
+
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="name">
+    <h1>Grand Trip<br>New York</h1>
+    <p id="when">18 December 2026 to 2 January 2027</p>
+  </div>
+  <div class="press">
+    <button id="start" class="go" disabled>Loading the city</button>
+    <div class="bar"><i id="load"></i></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="geo.js"></script>
+<script src="photos.js"></script>
+<script src="icons.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
