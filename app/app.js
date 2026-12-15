@@ -124,20 +124,23 @@ function icon(id){ const r=3,s=28*r,c=document.createElement('canvas');c.width=c
 
 let map,homeMark,meMark;
 const side=()=>small()?0:$('#side').offsetWidth, pan=()=>small()?0:$('#panel').offsetWidth;
-const pad=()=>small()?{top:140,bottom:innerHeight*sheet+100,left:44,right:84}:{top:120,left:90,right:pan()+110,bottom:80};
+/* the strip of map left between the day tabs and the sheet */
+const gapY=(m=0)=>({top:$('#strip').getBoundingClientRect().bottom+m,bottom:innerHeight-$('#side').getBoundingClientRect().top+innerHeight*sheet+m});
+const midY=()=>{const g=gapY();return (g.top-g.bottom)/2};
+const pad=()=>small()?{...gapY(42),left:52,right:92}:{top:120,left:90,right:pan()+110,bottom:80};
 const ease=o=>still?{...o,duration:0}:o;
 function frame(i=day){ if(!map)return; const pts=(G.routes[i]||[]).flatMap(l=>l.c); D[i].steps.forEach(s=>s[1]&&pts.push(P[s[1]].at));
-  if(!pts.length){ if(S.home)pts.push(S.home); else{map.flyTo(ease({center:[-73.95,40.7],zoom:small()?9.4:10.3,pitch:solid?45:0,bearing:0,offset:small()?[0,-innerHeight*.12]:[-pan()/2,0]}));return} }
+  if(!pts.length){ if(S.home)pts.push(S.home); else{map.fitBounds([[-74.03,40.66],[-73.84,40.84]],ease({padding:pad(),pitch:solid?45:0,bearing:0,duration:1300}));return} }
   const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));
   map.fitBounds(b,ease({padding:pad(),pitch:solid?50:0,bearing:0,maxZoom:15.8,duration:1300}))}
-function fly(p,z=16.4){map.flyTo(ease({center:p,zoom:z,pitch:solid?58:0,bearing:solid?map.getBearing():0,offset:small()?[0,-innerHeight*.17]:[-pan()/2,0],duration:1200}))}
+function fly(p,z=16.4){map.flyTo(ease({center:p,zoom:z,pitch:solid?58:0,bearing:solid?map.getBearing():0,offset:small()?[0,midY()]:[-pan()/2,0],duration:1200}))}
 function set3d(v){solid=v;for(const l of ['bshade','bflat','bedge'])map.setLayoutProperty(l,'visibility',v?'none':'visible');map.setLayoutProperty('b3d','visibility',v?'visible':'none');tools()}
 function blips(){ if(!map)return; map.getSource('poi')?.setData(pois());
   homeMark?.remove();homeMark=null; if(S.home){const el=document.createElement('div');el.className='mk home';el.innerHTML=`<b>${gsvg('home')}</b>`;el.title='Safehouse';homeMark=new maplibregl.Marker({element:el}).setLngLat(S.home).addTo(map)}}
 function initMap(){
   const pm=new pmtiles.PMTiles(source);
   maplibregl.addProtocol('nyc',async r=>{const[z,x,y]=r.url.slice(6).split('/').map(Number);const t=await pm.getZxy(z,x,y);return{data:t?t.data:new ArrayBuffer(0)}});
-  map=new maplibregl.Map({container:'map',style:style(),center:[-73.985,40.73],zoom:12,minZoom:8.6,maxZoom:18.5,maxPitch:72,maxBounds:[[-74.75,40.3],[-73.3,41.12]],attributionControl:false,canvasContextAttributes:{antialias:true}});
+  map=new maplibregl.Map({container:'map',style:style(),center:[-73.985,40.73],zoom:12,minZoom:8.6,maxZoom:18.5,maxPitch:72,maxBounds:[[-74.75,39.95],[-73.3,41.12]],attributionControl:false,canvasContextAttributes:{antialias:true}});
   map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-left');
   map.on('styleimagemissing',e=>{if(!map.hasImage(e.id))map.addImage(e.id,icon(e.id),{pixelRatio:3})});
   let hold; const ask=(ll,pt)=>{clearTimeout(hold);popAt(ll,pt)};
@@ -233,7 +236,7 @@ function setTab(t){tab=t;stop();$('#pop').hidden=true;chrome();page(1);tools()}
 let run=0;const stop=()=>{run++};
 async function tour(){if(!map)return;const my=++run,was=solid,ids=[...new Set(D[day].steps.map(s=>s[1]).filter(Boolean))];if(small())setSheet(.2);set3d(true);
   const back=()=>{if(!was&&solid){set3d(false);map.easeTo(ease({pitch:0,bearing:0,duration:600}))}};
-  for(const[i,id]of ids.entries()){if(my!==run)return back();place=id;blips();toast(`${i+1}. ${P[id].n}`);map.flyTo(ease({center:P[id].at,zoom:16.3,pitch:62,bearing:(29+i*38)%360,offset:small()?[0,-30]:[-pan()/2,0],duration:3000,curve:1.3}));await new Promise(r=>setTimeout(r,still?1800:4100))}
+  for(const[i,id]of ids.entries()){if(my!==run)return back();place=id;blips();toast(`${i+1}. ${P[id].n}`);map.flyTo(ease({center:P[id].at,zoom:16.3,pitch:62,bearing:(29+i*38)%360,offset:small()?[0,midY()]:[-pan()/2,0],duration:3000,curve:1.3}));await new Promise(r=>setTimeout(r,still?1800:4100))}
   if(my===run){place=null;if(!was)set3d(false);blips();detail();frame()}else back()}
 
 function cheer(){const d=D[day],el=$('#passed'),m=spent(e=>e.d===d.d);snd('pass');el.innerHTML=`<div class="big">Mission passed</div><p>${esc(d.t)}</p><ul><li>${d.steps.length} objectives</li>${walkKm(day)?`<li>${walkKm(day).toFixed(1)} km walked</li>`:''}${m?`<li>${usd(m)} spent</li>`:''}</ul><button class="btn">Continue</button>`;el.hidden=false;el.querySelector('button').focus()}
@@ -277,6 +280,10 @@ $('#when').textContent=left>1?`Touchdown in ${left} days`:left===1?'Touchdown to
 const enter=()=>{$('#title').classList.add('out');setTimeout(()=>$('#title').remove(),700);frame();if(!S.seen){S.seen=true;save('seen')}};
 
 document.querySelectorAll('#strip .key').forEach((b,i)=>b.innerHTML=ic(i?'chevron-right':'chevron-left'));
+/* see .short in app.css */
+const fit=()=>{const e=document.createElement('i');e.style.cssText='position:fixed;height:env(safe-area-inset-top,0px)';document.body.append(e);const top=e.offsetHeight;e.remove();
+  document.documentElement.classList.toggle('short',installed&&top>20&&innerHeight>innerWidth&&Math.abs(screen.height-innerHeight-top)<6)};
+fit();addEventListener('resize',fit);
 setSheet(.46);chrome();strip();detail(1);tools();setInterval(chrome,20000);addEventListener('resize',tools);centre();
 (async()=>{ try{await Promise.race([Promise.all(['800 16px Figtree','500 16px Figtree','700 16px "Barlow Condensed"','800 16px "Figtree Extra Bold"','700 16px "Barlow Bold"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])}catch{}
   try{await initMap();blips()}catch(e){console.error(e);toast('The 3D map needs WebGL, which this browser has turned off. Everything else still works.')}
@@ -285,6 +292,8 @@ setSheet(.46);chrome();strip();detail(1);tools();setInterval(chrome,20000);addEv
 })();
 /* live weather where the network allows it; silently absent otherwise */
 if(!inClaude)fetch('https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.98&current=temperature_2m,precipitation,snowfall&timezone=America%2FNew_York').then(r=>r.json()).then(j=>{const c=j.current;wx=`${Math.round(c.temperature_2m)}°C${c.snowfall>0?', snow':c.precipitation>0?', rain':''}`;chrome()}).catch(()=>{});
+/* a new version just took over while the app was opening: load it whole, not half old and half new */
+if(canStore&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(performance.now()<30000&&!document.activeElement?.matches('input,textarea'))location.reload()},{once:true});
 if(canStore)navigator.serviceWorker.register('sw.js').then(()=>offline(installed)).catch(()=>{});
 window.__app={get map(){return map},S};
 }

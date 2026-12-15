@@ -1,3 +1,9 @@
+@font-face {font-family: 'Barlow';font-style: normal;font-weight: 600;font-display: swap;src: url(fonts/Barlow-600.woff2) format('woff2');}
+@font-face {font-family: 'Barlow Condensed';font-style: normal;font-weight: 700;font-display: swap;src: url(fonts/BarlowCondensed-700.woff2) format('woff2');}
+@font-face{font-family:'Barlow Condensed Bold';font-weight:100 900;font-display:swap;src:url(fonts/BarlowCondensed-700.woff2) format('woff2')}
+@font-face {font-family: 'Figtree';font-style: normal;font-weight: 400 900;font-display: swap;src: url(fonts/Figtree.woff2) format('woff2');}
+@font-face{font-family:'Figtree Extra Bold';font-weight:400 900;font-display:swap;src:url(fonts/Figtree.woff2) format('woff2')}
+@font-face{font-family:'Barlow Bold';font-weight:100 900;font-display:swap;src:url(fonts/Barlow-600.woff2) format('woff2')}
 :root{color-scheme:dark;
   --coal:#1f1f2a;--coal2:#2a2935;--ink:#eeebf2;--soft:#c3bccb;--dim:#9790a3;--hair:#ffffff26;
   --pink:#f0709c;--plum:#4b3158;--white:linear-gradient(90deg,#efedf2 0 45%,#efedf299 78%,#efedf244);
@@ -162,7 +168,7 @@ textarea{min-height:84px;resize:vertical;display:block;margin-top:10px}
   #hud{position:fixed;top:0;left:0;right:0;margin:0;height:calc(38px + var(--sat));padding:var(--sat) 14px 0;background:var(--coal);display:flex;align-items:center;gap:14px;z-index:26}
   #hud .t{font-size:21px}#hud .cash{font-size:20px;order:3;margin-left:auto}
   #strip{top:calc(38px + var(--sat));height:var(--strip);padding:0 4px;right:0}#strip .key{display:none}
-  #panel{top:auto;width:100%;bottom:calc(var(--nav) + var(--sab));height:var(--h,46%);transition:height .28s cubic-bezier(.2,.8,.3,1);overflow:hidden}
+  #panel{background:var(--coal);top:auto;width:100%;bottom:calc(var(--nav) + var(--sab));height:var(--h,46%);transition:height .28s cubic-bezier(.2,.8,.3,1);overflow:hidden}
   #panel.drag{transition:none}
   #grab{display:grid;place-items:center;height:26px;width:100%;position:absolute;z-index:5;top:0;touch-action:none}#grab i{width:46px;height:4px;background:#fffffff0;box-shadow:0 0 4px #0008}
   .ph{height:130px}.ph+.ttl{margin-top:-70px}
@@ -177,5 +183,8 @@ textarea{min-height:84px;resize:vertical;display:block;margin-top:10px}
   #toast{top:calc(38px + var(--strip) + var(--sat) + 10px)}
   #title{background-size:auto 48%,auto}
 }
+/* iPhone Home Screen copies with a see-through status bar: iOS shortens the window (the strip it leaves already clears the
+   home indicator) and blurs the top rows, so drop the bottom inset and start lower. WebKit bug 301994. */
+.short{--sat:calc(env(safe-area-inset-top,0px) + 20px);--sab:0px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #page.solo .list>.info{padding:18px 16px 20px;margin:0}
