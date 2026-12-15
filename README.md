@@ -12,6 +12,7 @@ A game-style 3D map of the trip, 18 December 2026 to 2 January 2027. Each day is
 | `app/app.js`, `app/app.css` | The app itself. Map colours are in `style()` in `app.js`. |
 | `app/map/` | Offline map of New York (OpenStreetMap via Protomaps), split into 1 MB parts stored as base64 JSON. |
 | `app/photos/`, `app/photos.js` | Photos from Wikimedia Commons, recoloured, with credits. |
+| `app/more.js` | About 2,400 extra places for search and "Close by", built by `tools/build-more.py` from OpenStreetMap and Wikidata. |
 | `app/glyphs.js` | Map blip icons (Phosphor Icons, MIT). |
 | `app/img/` | App icon and the skyline backdrop, built by `tools/build-title.py`. |
 
