@@ -2,7 +2,7 @@
 const T=window.TRIP,G=window.GEO,P=T.PLACES,PH=window.PHOTOS||{},D=T.DAYS;
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
-const inClaude=!!window.claude||self!==top, still=matchMedia('(prefers-reduced-motion:reduce)').matches, small=()=>innerWidth<900;
+const inClaude=!!window.claude||self!==top, still=matchMedia('(prefers-reduced-motion:reduce)').matches, phone=matchMedia('(max-width:899px) and (min-height:501px),(max-width:640px)'), small=()=>phone.matches;
 const CAT={landmark:['Landmarks','civic'],museum:['Museums','civic'],food:['Food','shop'],view:['Views','civic'],photo:['Photo spots','civic'],show:['Shows','club'],park:['Parks','pk'],lights:['Holiday lights','club'],shop:['Shopping','shop'],sport:['Sport','club'],transit:['Boats and trams','civic']};
 const TINT={civic:'#e4eafb',shop:'#ffdcdb',club:'#b9c4fb',pk:'#c3ebca',step:'#f4628f',done:'#8be0b0'}, DARK='#272b3c';
 const gsvg=n=>`<svg viewBox="0 0 256 256" aria-hidden="true"><path d="${GLYPHS[n]}"/></svg>`, tile=(c,g)=>`<i class="gl ${CAT[c]?.[1]||'civic'}">${gsvg(g||c)}</i>`;
@@ -38,6 +38,7 @@ const clock=t=>{const[h,m]=t.split(':').map(Number);return `${h%12||12}:${String
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
 
 /* ---------- sound ---------- */
+try{navigator.audioSession.type='ambient'}catch{}
 let AC; const note=(f,t,l,v=.07,w='triangle')=>{const o=AC.createOscillator(),g=AC.createGain();o.type=w;o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t);g.gain.linearRampToValueAtTime(v,AC.currentTime+t+.015);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+l);o.connect(g).connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+l)};
 function snd(k){ if(!S.sound)return; try{AC??=new AudioContext();AC.resume();
   if(k==='tap')note(520,0,.07,.03);
@@ -53,7 +54,7 @@ const walkKm=i=>(G.routes[i]||[]).filter(l=>l.m==='walk').reduce((a,l)=>a+l.km,0
 const photo=id=>PH[id]?`background-image:url(photos/${id}.jpg)`:'';
 const heat=n=>`<span class="heat" role="img" aria-label="Intensity ${n} out of 5">${[1,2,3,4,5].map(i=>`<svg viewBox="0 0 24 24" class="${i<=n?'y':''}">${ICONS.star}</svg>`).join('')}</span>`;
 
-let day=Math.max(0,todayIx()), place=null, tab='map', all=false, off=new Set(), me=null;
+let day=Math.max(0,todayIx()), place=null, tab='map', layers=false, me=null; const on=new Set();
 
 /* ---------- offline copy: the page downloads map parts and photos itself, so progress is visible and it resumes ---------- */
 const canStore=!inClaude&&'caches'in window&&'serviceWorker'in navigator, installed=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches, iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -62,7 +63,7 @@ async function offline(get=true){ if(!canStore||O.run)return; O.run=get;O.err=fa
   try{ await navigator.serviceWorker.ready; const c=await caches.open('grand-trip-assets'), urls=[...parts,...Object.keys(PH).map(k=>`photos/${k}.jpg`)];
     for(const r of await c.keys())if(/\/img\/.+jpg$/.test(r.url))await c.delete(r);
     const have=new Set((await c.keys()).map(r=>new URL(r.url).pathname)), todo=urls.filter(u=>!have.has(new URL(u,location.href).pathname)); O.all=urls.length;O.have=O.all-todo.length;offUI();
-    if(get&&todo.length){ navigator.storage?.persist?.().catch(()=>{}); const job=async()=>{for(let u;u=todo.shift();){const r=await fetch(u);if(!r.ok)throw Error(u);if(!await c.match(u))await c.put(u,r);O.have++;offUI()}}; await Promise.all([job(),job(),job()]); if(O.have===O.all)toast('Saved. Everything now works offline') }
+    if(get&&todo.length){ navigator.storage?.persist?.().catch(()=>{}); let bad=false;const job=async()=>{for(let u;u=todo.shift();){if(bad)return;try{const r=await fetch(u);if(!r.ok)throw Error(u);if(!await c.match(u))await c.put(u,r);O.have++;offUI()}catch{bad=true}}}; await Promise.all([job(),job(),job()]);if(bad)throw Error('stopped'); if(O.have===O.all)toast('Saved. Everything now works offline') }
   }catch{O.err=true} O.run=false;offUI() }
 const offHTML=()=>{const ok=O.all&&O.have>=O.all;return `${iphone&&!installed?`<p style="margin-bottom:10px">To install on iPhone: in Safari tap Share, then Add to Home Screen. Open it from the new icon once on wifi and wait for this section to say it is saved.</p>`:''}<p style="margin-bottom:10px">${ok?'Saved on this device. The map, missions and photos all work with no signal.':O.err?'The download stopped. Check your connection and carry on from where it left off.':O.run?`Saving the map and photos, ${O.have} of ${O.all||'...'}. Keep the app open.`:'About 50 MB. Save it on wifi.'}</p>${ok?'':`<div class="meter" style="margin-bottom:12px"><i style="width:${O.all?O.have/O.all*100:0}%"></i></div>${O.run?'':`<button class="btn" data-a="offline">${O.err?'Carry on':'Save for offline'}</button>`}`}`};
 const offUI=()=>{const e=$('#off');if(e)e.innerHTML=offHTML()};
@@ -106,15 +107,15 @@ function style(){const v={source:'nyc'},w=(...s)=>['interpolate',['exponential',
   {id:'rride',type:'line',source:'route',filter:['!=',['get','m'],'walk'],paint:{'line-color':'#ffc9d8','line-width':w(10,3,16,6),'line-dasharray':[1.6,1.1]}},
   {id:'hood',type:'symbol',...v,'source-layer':'places',minzoom:11.8,maxzoom:16.5,filter:['in',['get','kind'],['literal',['neighbourhood','macrohood']]],layout:{'text-font':['Barlow Bold'],'text-size':w(11,11,15,15),'text-max-width':8,'text-field':['upcase',['coalesce',['get','name:en'],['get','name']]],'text-padding':16},paint:{'text-color':'#e3e6ee','text-halo-color':'#525b70','text-halo-width':1.5}},
   {id:'boro',type:'symbol',source:'boros',maxzoom:12,layout:{'text-font':['Barlow Bold'],'text-size':w(9,15,12,28),'text-field':['get','n'],'text-letter-spacing':.06},paint:{'text-color':'#eef0f6','text-halo-color':'#525b70','text-halo-width':2}},
-  {id:'poi',type:'symbol',source:'poi',layout:{'icon-image':['get','img'],'icon-size':['get','k'],'icon-allow-overlap':true,'icon-ignore-placement':false,'symbol-sort-key':['get','s'],'text-field':['get','n'],'text-font':['Figtree Extra Bold'],'text-size':['interpolate',['linear'],['zoom'],11,12,16,14.5],'text-max-width':9,'text-line-height':1.12,'text-variable-anchor':['left','right','top','bottom'],'text-justify':'auto','text-radial-offset':1.35,'text-optional':true,'icon-padding':1,'text-padding':2},paint:{'text-color':['get','c'],'text-halo-color':DARK,'text-halo-width':1.7}}
+  {id:'poi',type:'symbol',source:'poi',layout:{'icon-image':['get','img'],'icon-size':['interpolate',['linear'],['zoom'],10.5,['*',['get','k'],['get','z']],13.5,['get','k']],'icon-allow-overlap':true,'icon-ignore-placement':false,'symbol-sort-key':['get','s'],'text-field':['get','n'],'text-font':['Figtree Extra Bold'],'text-size':['interpolate',['linear'],['zoom'],11,12,16,14.5],'text-max-width':9,'text-line-height':1.12,'text-variable-anchor':['left','right','top','bottom'],'text-justify':'auto','text-radial-offset':1.35,'text-optional':true,'icon-padding':1,'text-padding':2},paint:{'text-color':['get','c'],'text-halo-color':DARK,'text-halo-width':1.7}}
  ]}}
 const route=()=>({type:'FeatureCollection',features:(G.routes[day]||[]).map(l=>({type:'Feature',properties:{m:l.m},geometry:{type:'LineString',coordinates:l.c}}))});
 function pois(){ const steps={},num={};let n=0; D[day].steps.forEach((s,j)=>{if(s[1]){(steps[s[1]]??=[]).push(j);num[s[1]]??=++n}});
   const near=new Set([...(D[day].eats||[]).map(e=>e[0]),...(D[day].side||[]).map(s=>s[2])]);
-  return {type:'FeatureCollection',features:[...Object.values(P),...S.pins.map(p=>({...p,at:p.ll,c:'photo',pin:1}))].flatMap(p=>{ const st=steps[p.id],on=place===p.id;
-    if(!p.at||!(st||on||near.has(p.id)||(p.pin&&(all||p.d===day))||(all&&!off.has(p.c))))return [];
+  return {type:'FeatureCollection',features:[...Object.values(P),...S.pins.map(p=>({...p,at:p.ll,c:'photo',pin:1}))].flatMap(p=>{ const st=steps[p.id],sel=place===p.id;
+    if(!p.at||!(st||sel||near.has(p.id)||(p.pin&&p.d===day)||on.has(p.pin?'pin':p.c)))return [];
     const dn=st&&st.every(j=>isDone(day,j)),t=CAT[p.c][1];
-    return [{type:'Feature',properties:{id:p.id,n:p.n,img:st?(dn?'done':'step-'+num[p.id]):'g-'+(p.pin?'pin':p.c),c:TINT[st?(dn?'done':'step'):t]==='#f4628f'?'#ffd3e0':TINT[dn?'done':t],k:on?1.3:st?1:near.has(p.id)||p.pin?.86:.74,s:on?0:st?num[p.id]:near.has(p.id)?30:60},geometry:{type:'Point',coordinates:p.at}}]})}}
+    return [{type:'Feature',properties:{id:p.id,n:p.n,img:st?(dn?'done':'step-'+num[p.id]):'g-'+(p.pin?'pin':p.c),c:TINT[st?(dn?'done':'step'):t]==='#f4628f'?'#ffd3e0':TINT[dn?'done':t],k:sel?1.3:st?1:near.has(p.id)||p.pin?.86:.74,z:sel||st?.9:.7,s:sel?0:st?num[p.id]:near.has(p.id)?30:60},geometry:{type:'Point',coordinates:p.at}}]})}}
 /* square blips, drawn once each */
 function icon(id){ const r=3,s=28*r,c=document.createElement('canvas');c.width=c.height=s;const x=c.getContext('2d'); const [k,v]=id.split('-'), fill=k==='step'?TINT.step:k==='done'?TINT.done:TINT[CAT[v]?.[1]||'civic'];
   x.beginPath();x.roundRect(r*1.25,r*1.25,s-r*2.5,s-r*2.5,r*6.5);x.fillStyle=fill;x.fill();x.lineWidth=r*2.4;x.strokeStyle=DARK;x.stroke();
@@ -125,9 +126,9 @@ function icon(id){ const r=3,s=28*r,c=document.createElement('canvas');c.width=c
 let map,homeMark,meMark;
 const side=()=>small()?0:$('#side').offsetWidth, pan=()=>small()?0:$('#panel').offsetWidth;
 /* the strip of map left between the day tabs and the sheet */
-const gapY=(m=0)=>({top:$('#strip').getBoundingClientRect().bottom+m,bottom:innerHeight-$('#side').getBoundingClientRect().top+innerHeight*sheet+m});
+const gapY=(m=0)=>{const top=($('#legend')||$('#strip')).getBoundingClientRect().bottom,bottom=innerHeight-$('#side').getBoundingClientRect().top+innerHeight*Math.min(sheet,.46),k=Math.max(0,Math.min(m,(innerHeight-top-bottom)*.22));return {top:top+k,bottom:bottom+k}};
 const midY=()=>{const g=gapY();return (g.top-g.bottom)/2};
-const pad=()=>small()?{...gapY(42),left:52,right:92}:{top:120,left:90,right:pan()+110,bottom:80};
+const pad=()=>small()?{...gapY(42),left:52,right:92}:innerHeight<=500?{top:80,left:40,right:pan()+80,bottom:40}:{top:120,left:90,right:pan()+110,bottom:80};
 const ease=o=>still?{...o,duration:0}:o;
 function frame(i=day){ if(!map)return; const pts=(G.routes[i]||[]).flatMap(l=>l.c); D[i].steps.forEach(s=>s[1]&&pts.push(P[s[1]].at));
   if(!pts.length){ if(S.home)pts.push(S.home); else{map.fitBounds([[-74.03,40.66],[-73.84,40.84]],ease({padding:pad(),pitch:solid?45:0,bearing:0,duration:1300}));return} }
@@ -140,15 +141,16 @@ function blips(){ if(!map)return; map.getSource('poi')?.setData(pois());
 function initMap(){
   const pm=new pmtiles.PMTiles(source);
   maplibregl.addProtocol('nyc',async r=>{const[z,x,y]=r.url.slice(6).split('/').map(Number);const t=await pm.getZxy(z,x,y);return{data:t?t.data:new ArrayBuffer(0)}});
-  map=new maplibregl.Map({container:'map',style:style(),center:[-73.985,40.73],zoom:12,minZoom:8.6,maxZoom:18.5,maxPitch:72,maxBounds:[[-74.75,39.95],[-73.3,41.12]],attributionControl:false,canvasContextAttributes:{antialias:true}});
+  map=new maplibregl.Map({container:'map',style:style(),center:[-73.985,40.73],zoom:12,minZoom:8.6,maxZoom:18.5,maxPitch:72,clickTolerance:8,maxBounds:[[-74.75,39.95],[-73.3,41.12]],attributionControl:false,canvasContextAttributes:{antialias:true}});
   map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-left');
   map.on('styleimagemissing',e=>{if(!map.hasImage(e.id))map.addImage(e.id,icon(e.id),{pixelRatio:3})});
-  let hold; const ask=(ll,pt)=>{clearTimeout(hold);popAt(ll,pt)};
+  let hold,held=0,from; const ask=(ll,pt)=>{clearTimeout(hold);held=1;popAt(ll,pt)};
+  map.on('dragstart',()=>{run++;endTour=null});
   map.on('contextmenu',e=>ask(e.lngLat,e.point));
-  map.on('touchstart',e=>{clearTimeout(hold);if(e.points.length===1)hold=setTimeout(()=>ask(e.lngLat,e.point),600)});
-  for(const k of ['touchend','touchmove','movestart'])map.on(k,()=>clearTimeout(hold));
+  map.on('mousedown',()=>{held=0});map.on('touchstart',e=>{clearTimeout(hold);held=0;from=e.point;if(e.points.length===1)hold=setTimeout(()=>ask(e.lngLat,e.point),600)});
+  for(const k of ['touchend','touchcancel','dragstart','zoomstart'])map.on(k,()=>clearTimeout(hold));map.on('touchmove',e=>{if(from&&e.point.dist(from)>10)clearTimeout(hold)});
   const hit=p=>map.getLayer('poi')?map.queryRenderedFeatures([[p.x-9,p.y-9],[p.x+9,p.y+9]],{layers:['poi']}):[];
-  map.on('click',e=>{const was=!$('#pop').hidden;$('#pop').hidden=true;const f=hit(e.point)[0];if(f&&!was){snd('tap');openPlace(f.properties.id)}});
+  map.on('click',e=>{if(held){held=0;return}const was=!$('#pop').hidden;$('#pop').hidden=true;const f=hit(e.point)[0];if(f&&!was){snd('tap');openPlace(f.properties.id)}});
   map.on('mousemove',e=>{map.getCanvas().style.cursor=hit(e.point).length?'pointer':''});
   let n=0;const prog=$('#load');map.on('sourcedata',()=>{prog.style.width=Math.min(94,4+ ++n*2)+'%'});
   return new Promise(r=>{let ok=0;const f=()=>{if(!ok){ok=1;prog.style.width='100%';r()}};map.once('idle',f);map.once('load',()=>setTimeout(f,2500));setTimeout(f,12000)});
@@ -176,8 +178,8 @@ function mission(){ const d=D[day],nx=d.steps.findIndex((_,j)=>!isDone(day,j)),l
 const find=id=>P[id]||(q=>q&&{...q,at:q.ll,c:'photo',pin:1,d:'A pin you dropped on the map.'})(S.pins.find(p=>p.id===id));
 function placeCard(){ const p=find(place); if(!p){place=null;return mission()}
   const days=D.map((d,i)=>[d,i]).filter(([d])=>d.steps.some(s=>s[1]===p.id)||(d.eats||[]).some(e=>e[0]===p.id)||(d.side||[]).some(s=>s[2]===p.id));
-  const near=Object.values(P).filter(q=>q.id!==p.id&&q.at).map(q=>[km(p.at,q.at),q]).sort((a,b)=>a[0]-b[0]).slice(0,4).filter(x=>x[0]<2.5), from=me||S.home;
-  return `${PH[p.id]?`<div class="ph" style="${photo(p.id)}"></div>`:''}<div class="ttl"><small>${p.pin?'Your pin':CAT[p.c][0]}${from?`, ${km(from,p.at).toFixed(1)} km from ${me?'you':'your safehouse'}`:''}</small><h2>${esc(p.n)}</h2></div>
+  const near=Object.values(P).filter(q=>q.id!==p.id&&q.at).map(q=>[km(p.at,q.at),q]).sort((a,b)=>a[0]-b[0]).slice(0,4).filter(x=>x[0]<2.5), mine=inNYC(), from=mine?me:S.home;
+  return `${PH[p.id]?`<div class="ph" style="${photo(p.id)}"></div>`:''}<div class="ttl"><small>${p.pin?'Your pin':CAT[p.c][0]}${from?`, ${km(from,p.at).toFixed(1)} km from ${mine?'you':'your safehouse'}`:''}</small><h2>${esc(p.n)}</h2></div>
   <div class="acts">${ext(gmap(p),'Directions'+ic('external-link'))}${p.u?ext(p.u,'Official site'+ic('external-link')):''}${p.pin?`<button data-a="unpin:${p.id}">Delete pin</button>`:''}<button data-a="back">Back to ${esc(D[day].t)}</button></div>
   <p class="lead">${esc(p.d)}</p>
   ${p.s?`<div class="sec"><h3>Getting there</h3><div class="row">${tile('transit')}<div><span style="color:inherit;font-size:16px">${esc(p.s)}</span></div></div></div>`:''}
@@ -190,6 +192,8 @@ const sub={prep:'book',collect:'eat',stats:'progress'}, pick={}; let INFO=[];
 const SUBS={prep:[['book','Book'],['pack','Pack'],['closed','Closed days'],['tips','Street smarts'],['home','Safehouse'],...(canStore?[['offline','Offline']]:[])],collect:[['eat','Eat'],['see','See']],stats:[['progress','Progress'],['wallet','Wallet']]};
 const swi=on=>`<i class="sw" aria-hidden="true"></i>`;
 const info=(t,b,pic)=>INFO.push([t,b,pic])-1;
+const leftRow=()=>{const sp=spent();return `<span>${sp<=S.budget?'Left to spend':'Over budget'}</span><div class="meter" style="width:34%"><i style="width:${Math.min(100,sp/(S.budget||1)*100)}%"></i></div><em>${usd(Math.abs(S.budget-sp))}</em>`};
+const money=()=>{const l=$('#left');if(l){l.innerHTML=leftRow();$('#page .foot span').textContent=`${usd(spent())} / ${usd(S.budget)}`}};
 const SCREEN={
  missions:()=>({h:'Missions',n:`${D.filter((_,i)=>passed(i)).length} / ${D.length} passed`,list:D.map((d,i)=>{const k=info(d.t,`<p>${longDay(d)}. ${esc(d.area)}</p><p>${esc(d.brief)}</p>${d.warn?`<p>${esc(d.warn)}</p>`:''}`,d.img);return `<button class="r" data-i="${k}" data-a="day:${i}"><span>${esc(d.t)}<small>${fmt(d.d,{weekday:'short',day:'numeric',month:'short'})}, ${esc(d.area)}</small></span>${heat(d.heat)}<em>${passed(i)?'Passed':i===todayIx()?'Today':count(i)+' / '+d.steps.length}</em></button>`}).join('')}),
  book:()=>({h:'Prep',n:`${T.BOOK.filter(b=>S.book[b[0]]).length} / ${T.BOOK.length} booked`,list:T.BOOK.map(b=>{const on=!!S.book[b[0]],k=info(b[1],`<p>${esc(b[2])}</p>${ext(b[3],'Open booking page'+ic('external-link'),'btn')}`);return `<div class="r ${on?'on':''}" data-i="${k}" data-a="sel"><span>${esc(b[1])}<small>${esc(b[2])}</small></span><button class="tg" role="switch" aria-checked="${on}" data-a="book:${b[0]}" aria-label="${esc(b[1])} booked"><em>${on?'Booked':'Not yet'}</em>${swi()}</button></div>`}).join('')}),
@@ -203,7 +207,7 @@ const SCREEN={
  progress:()=>{const tot=D.reduce((a,d)=>a+d.steps.length,0),dn=D.reduce((a,_,i)=>a+count(i),0),g=KEEP.filter(p=>S.got[p.id]).length,pc=Math.round((dn+g)/(tot+KEEP.length)*100),wk=D.reduce((a,_,i)=>a+(G.routes[i]||[]).filter(l=>{const[x,y]=l.k.split('>');return l.m==='walk'&&[x,y].every(id=>D[i].steps.some((s,j)=>s[1]===id&&isDone(i,j)))}).reduce((s,l)=>s+l.km,0),0);
   const bar=(l,v,x)=>`<div class="r"><span>${l}</span><div class="meter" style="width:34%"><i style="width:${v}%"></i></div><em style="min-width:74px;text-align:right">${x}</em></div>`;
   return {h:'Stats',solo:1,list:bar('Trip complete',pc,pc+'%')+bar('Missions passed',D.filter((_,i)=>passed(i)).length/D.length*100,`${D.filter((_,i)=>passed(i)).length} / ${D.length}`)+bar('Objectives',dn/tot*100,`${dn} / ${tot}`)+bar('Collectibles',g/KEEP.length*100,`${g} / ${KEEP.length}`)+`<div class="r"><span>Walked between stops</span><em>${wk.toFixed(1)} km</em></div>`+['Manhattan','Brooklyn','Queens','Bronx','Staten Island'].map(b=>{let t=0,k=0;D.forEach((d,i)=>{if(d.boro===b){t+=d.steps.length;k+=count(i)}});return bar(b,k/t*100,Math.round(k/t*100)+'%')}).join('')}},
- wallet:()=>{const sp=spent(),cats=['Food','Tickets','Transport','Shopping','Other'];return {h:'Stats',solo:1,n:`${usd(sp)} / ${usd(S.budget)}`,list:`<div class="r"><span><label for="budget">Budget in dollars</label></span><input id="budget" type="number" inputmode="numeric" min="0" step="50" value="${+S.budget}" style="width:130px"></div><div class="r"><span>${sp<=S.budget?'Left to spend':'Over budget'}</span><div class="meter" style="width:34%"><i style="width:${Math.min(100,sp/(S.budget||1)*100)}%"></i></div><em>${usd(Math.abs(S.budget-sp))}</em></div>
+ wallet:()=>{const sp=spent(),cats=['Food','Tickets','Transport','Shopping','Other'];return {h:'Stats',solo:1,n:`${usd(sp)} / ${usd(S.budget)}`,list:`<div class="r"><span><label for="budget">Budget in dollars</label></span><input id="budget" type="number" inputmode="numeric" min="0" step="50" value="${+S.budget}" style="width:130px"></div><div class="r" id="left">${leftRow()}</div>
   <form class="form" id="spend"><input id="amt" type="number" inputmode="decimal" step=".01" min="0.01" placeholder="$" aria-label="Amount in dollars" required><input id="what" placeholder="What was it?" aria-label="Description" maxlength="60"><select id="cat" aria-label="Category">${cats.map(c=>`<option>${c}</option>`).join('')}</select><button class="btn" style="justify-content:center">Add</button></form>
   ${cats.map(c=>[c,spent(e=>e.c===c)]).filter(c=>c[1]).map(c=>`<div class="r"><span>${c[0]}</span><em>${usd(c[1])}</em></div>`).join('')}${S.spend.length?S.spend.slice().reverse().map(e=>`<div class="r"><span>${esc(e.l||e.c)}<small>${fmt(/^\d{4}-\d\d-\d\d$/.test(e.d)?e.d:T.start,{day:'numeric',month:'short'})}</small></span><em>$${(+e.a).toFixed(2)}</em><button class="tick" data-a="unspend:${esc(e.id)}" aria-label="Delete">${ic('trash-2')}</button></div>`).join(''):`<div class="r"><span>Nothing spent yet<small>The guide's planning range is $900-$1,700 a person, before flights.</small></span></div>`}`}}
 };
@@ -223,28 +227,38 @@ function page(top){const e=$('#page');document.body.dataset.tab=tab;e.hidden=tab
   e.querySelector('.list').scrollTop=top?0:y;const sb=e.querySelector('.subs');if(sb){sb.scrollTo(sx,0);const b=sb.querySelector('[aria-selected=true]'),o=b.offsetLeft-sb.offsetLeft;if(o<sb.scrollLeft||o+b.offsetWidth>sb.scrollLeft+sb.clientWidth)sb.scrollTo(o-40,0)}if(INFO.length)showInfo(Math.min(pick[tab]??(tab==='missions'?day:0),INFO.length-1))}
 document.addEventListener('mouseover',e=>{if(small())return;const r=e.target.closest?.('#page .r[data-i]');if(r&&pick[tab]!==+r.dataset.i)showInfo(+r.dataset.i)});
 document.addEventListener('focusin',e=>{const r=e.target.closest?.('#page .r[data-i]');if(r)showInfo(+r.dataset.i)});
-function tools(){$('#tools').innerHTML=[['locate','me','Find me',!!me,inClaude],['layers','all','Show every place',all],['3D','tilt','3D buildings',solid],['plus','in','Zoom in'],['minus','out','Zoom out'],[S.sound?'volume-2':'volume-x','sound','Sound']].filter(t=>!t[4]&&!(small()&&(t[1]==='in'||t[1]==='out'))).map(t=>`<button data-a="${t[1]}" title="${t[2]}" aria-label="${t[2]}" ${t[3]!==undefined?`aria-pressed="${t[3]}"`:''}>${t[0]==='3D'?'3D':ic(t[0])}</button>`).join('');
-  $('#legend')?.remove(); if(all&&tab==='map'){const l=document.createElement('div');l.id='legend';l.innerHTML=Object.entries(CAT).map(([k,c])=>`<button data-a="cat:${k}" aria-pressed="${!off.has(k)}">${tile(k)}<span>${c[0]}</span>${swi()}</button>`).join('');document.body.append(l)}}
+function tools(){$('#tools').innerHTML=[['locate','me','Find me',!!me,inClaude],['layers','layers','Choose what the map shows',layers||on.size>0],['3D','tilt','3D buildings',solid],['plus','in','Zoom in'],['minus','out','Zoom out'],[S.sound?'volume-2':'volume-x','sound','Sound']].filter(t=>!t[4]&&!(small()&&(t[1]==='in'||t[1]==='out'))).map(t=>`<button data-a="${t[1]}" title="${t[2]}" aria-label="${t[2]}" ${t[3]!==undefined?`aria-pressed="${t[3]}"`:''}>${t[0]==='3D'?'3D':ic(t[0])}</button>`).join('');
+  if(on.size)$('#tools [data-a=layers]').insertAdjacentHTML('beforeend',`<sup>${on.size}</sup>`);legend()}
+/* map filter: nothing extra is shown until you pick it */
+const kinds=()=>[...Object.entries(CAT).map(([k,c])=>[k,c[0]]),...(S.pins.length?[['pin','My pins']]:[])];
+function legend(){const open=layers&&tab==='map';document.body.classList.toggle('layers',open);let l=$('#legend');if(!open)return l?.remove();
+  if(!l){l=document.createElement('div');l.id='legend';l.setAttribute('role','group');l.setAttribute('aria-label','Choose what the map shows');document.body.append(l)}
+  const x=l.scrollLeft,y=l.scrollTop,ks=kinds();l.innerHTML=`<div class="lh"><button data-a="cats:all" aria-pressed="${ks.every(k=>on.has(k[0]))}">All</button><button data-a="cats:none" aria-pressed="${!on.size}">None</button></div>`+ks.map(([k,n])=>`<button class="lk" data-a="cat:${k}" aria-pressed="${on.has(k)}">${tile(k)}<span>${n}</span>${swi()}</button>`).join('');l.scrollLeft=x;l.scrollTop=y}
+/* if none of what was just picked is in view, move out to where it is */
+function reveal(ks){if(!map)return;const pts=[...Object.values(P).filter(p=>p.at&&ks.includes(p.c)).map(p=>p.at),...(ks.includes('pin')?S.pins.map(p=>p.ll):[])];if(!pts.length)return;
+  const g=small()?gapY():{top:60,bottom:0},w=innerWidth-side()-pan();if(pts.some(p=>{const q=map.project(p);return q.x>10&&q.x<w-60&&q.y>g.top&&q.y<innerHeight-g.bottom}))return;
+  stop();map.fitBounds(pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0])),ease({padding:pad(),pitch:solid?45:0,bearing:0,maxZoom:15,duration:1100}))}
 function refresh(){chrome();strip();const a=document.activeElement;if(a?.id!=='note')detail();if(!['amt','what','budget'].includes(a?.id))page();blips()}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3600)}
 
 function setDay(i){day=i;place=null;stop();map?.getSource('route')?.setData(route());chrome();strip();centre();detail(1);blips()}
-function openPlace(id){stop();place=id;if(tab!=='map')setTab('map');detail(1);blips();const p=find(id);if(p?.at)fly(p.at);if(small()&&sheet<.3)setSheet(.46)}
-function setTab(t){tab=t;stop();$('#pop').hidden=true;chrome();page(1);tools()}
+function openPlace(id){stop();place=id;if(tab!=='map')setTab('map');detail(1);blips();if(small()&&sheet!==.46)setSheet(.46);const p=find(id);if(p?.at&&map)fly(p.at)}
+function setTab(t){tab=t;stop();$('#toast').classList.remove('on');$('#pop').hidden=true;chrome();page(1);tools()}
 
 /* fly-through of the day's stops, in 3D */
-let run=0;const stop=()=>{run++};
-async function tour(){if(!map)return;const my=++run,was=solid,ids=[...new Set(D[day].steps.map(s=>s[1]).filter(Boolean))];if(small())setSheet(.2);set3d(true);
-  const back=()=>{if(!was&&solid){set3d(false);map.easeTo(ease({pitch:0,bearing:0,duration:600}))}};
-  for(const[i,id]of ids.entries()){if(my!==run)return back();place=id;blips();toast(`${i+1}. ${P[id].n}`);map.flyTo(ease({center:P[id].at,zoom:16.3,pitch:62,bearing:(29+i*38)%360,offset:small()?[0,midY()]:[-pan()/2,0],duration:3000,curve:1.3}));await new Promise(r=>setTimeout(r,still?1800:4100))}
-  if(my===run){place=null;if(!was)set3d(false);blips();detail();frame()}else back()}
+let run=0,endTour=null;const stop=()=>{run++;const f=endTour;endTour=null;f?.()};
+async function tour(){if(!map)return;stop();const my=++run,was=solid,ids=[...new Set(D[day].steps.map(s=>s[1]).filter(Boolean))];if(small())setSheet(.2);set3d(true);
+  endTour=()=>{place=null;detail();blips();if(!was){set3d(false);map.easeTo(ease({pitch:0,bearing:0,duration:600}))}};
+  for(const[i,id]of ids.entries()){place=id;detail(1);blips();toast(`${i+1}. ${P[id].n}`);map.flyTo(ease({center:P[id].at,zoom:16.3,pitch:62,bearing:(29+i*38)%360,offset:small()?[0,midY()]:[-pan()/2,0],duration:3000,curve:1.3}));await new Promise(r=>setTimeout(r,still?1800:4100));if(my!==run)return}
+  stop();frame()}
 
 function cheer(){const d=D[day],el=$('#passed'),m=spent(e=>e.d===d.d);snd('pass');el.innerHTML=`<div class="big">Mission passed</div><p>${esc(d.t)}</p><ul><li>${d.steps.length} objectives</li>${walkKm(day)?`<li>${walkKm(day).toFixed(1)} km walked</li>`:''}${m?`<li>${usd(m)} spent</li>`:''}</ul><button class="btn">Continue</button>`;el.hidden=false;el.querySelector('button').focus()}
 $('#passed').onclick=()=>{$('#passed').hidden=true};
 
-function popAt(ll,pt){const p=$('#pop');p.hidden=false;p.style.left=Math.max(8,Math.min(innerWidth-288,pt.x+side()-140))+'px';p.style.top=Math.max(70,Math.min(innerHeight-300,pt.y-60))+'px';p._ll=[+ll.lng.toFixed(5),+ll.lat.toFixed(5)];
+function popAt(ll,pt){const p=$('#pop');p.hidden=false;p.style.left=Math.max(8,Math.min(innerWidth-288,pt.x+side()-140))+'px';p.style.top=Math.max($('#strip').getBoundingClientRect().bottom+8,Math.min(innerHeight-300,pt.y-60))+'px';p._ll=[+ll.lng.toFixed(5),+ll.lat.toFixed(5)];
   p.innerHTML=`<button class="x" data-a="nopop" aria-label="Close">${ic('x')}</button><h3>Drop something here</h3><form id="pinform" style="display:grid;gap:8px"><input id="pinname" placeholder="Name this pin" aria-label="Pin name" maxlength="50" required><button class="btn">Add to ${esc(fmt(D[day].d,{day:'numeric',month:'short'}))}</button></form><button class="btn" data-a="homehere">Make this the safehouse</button>`}
 
+let watch;const inNYC=()=>me&&km(me,[-73.95,40.72])<60;
 const ACT={
  offline:()=>offline(), sel:()=>{}, sub:k=>{snd('tap');sub[tab]=k;pick[tab]=0;page(1);if(k==='offline')offline(O.run)},
  tab:t=>{snd('tap');setTab(t)}, step:n=>{const i=day+ +n;if(D[i])ACT.day(i)}, day:i=>{snd('tap');if(tab!=='map')setTab('map');setDay(+i);frame()}, place:id=>{snd('tap');openPlace(id)}, back:()=>{stop();place=null;detail(1);blips();frame()},
@@ -254,18 +268,21 @@ const ACT={
  book:id=>{S.book[id]?delete S.book[id]:(S.book[id]=1,snd('tick'));save('book');page()}, pack:i=>{S.pack[i]?delete S.pack[i]:(S.pack[i]=1,snd('tick'));save('pack');page()},
  unspend:id=>{S.spend=S.spend.filter(e=>e.id!==id);save('spend');chrome();page()}, unpin:id=>{S.pins=S.pins.filter(p=>p.id!==id);save('pins');place=null;refresh()},
  homehere:()=>{S.home=$('#pop')._ll;save('home');$('#pop').hidden=true;refresh();toast('Safehouse set')}, nohome:()=>{S.home=null;save('home');refresh()}, sethome:()=>{setTab('map');if(small())setSheet(.2);toast(small()?'Press and hold the map where you\'re staying':'Right-click the map where you\'re staying')}, nopop:()=>{$('#pop').hidden=true},
- all:()=>{all=!all;tools();blips()}, cat:k=>{off.has(k)?off.delete(k):off.add(k);tools();blips()},
+ layers:()=>{snd('tap');layers=!layers;tools()}, cat:k=>{snd('tap');if(on.has(k))on.delete(k);else{on.add(k);reveal([k])}tools();blips()},
+ cats:k=>{snd('tap');on.clear();if(k==='all'){kinds().forEach(c=>on.add(c[0]));reveal([...on])}tools();blips()},
  tilt:()=>{if(!map)return;stop();set3d(!solid);map.easeTo(ease({pitch:solid?55:0,bearing:solid?-18:0,zoom:solid?Math.max(map.getZoom(),13.6):map.getZoom(),duration:900}))},
- in:()=>map.zoomIn(), out:()=>map.zoomOut(), sound:()=>{S.sound=!S.sound;save('sound');tools();snd('tick')},
- me:()=>{if(me)return fly(me,15.5);if(!navigator.geolocation)return toast('Location isn\'t available here');toast('Finding you');navigator.geolocation.watchPosition(p=>{const first=!me;me=[p.coords.longitude,p.coords.latitude];if(!meMark){const el=document.createElement('div');el.className='mk me';el.innerHTML='<b></b>';meMark=new maplibregl.Marker({element:el}).setLngLat(me).addTo(map)}meMark.setLngLat(me);if(first){tools();if(km(me,[-73.95,40.72])<60)fly(me,15.5);else toast('You\'re not in New York yet')}},()=>toast('Allow location access to see yourself on the map'),{enableHighAccuracy:true})}
+ in:()=>map?.zoomIn(), out:()=>map?.zoomOut(), sound:()=>{S.sound=!S.sound;save('sound');tools();snd('tick')},
+ me:()=>{const go=()=>{if(inNYC())fly(me,15.5);else toast('You\'re not in New York yet')};if(!map)return;stop();if(me)return go();if(!navigator.geolocation)return toast('Location isn\'t available here');toast('Finding you');
+  if(watch!=null)navigator.geolocation.clearWatch(watch);
+  watch=navigator.geolocation.watchPosition(p=>{const first=!me;me=[p.coords.longitude,p.coords.latitude];if(!meMark){const el=document.createElement('div');el.className='mk me';el.innerHTML='<b></b>';meMark=new maplibregl.Marker({element:el}).setLngLat(me).addTo(map)}meMark.setLngLat(me);if(first){tools();go()}},e=>{if(!me)toast(e.code===1?'Allow location access to see yourself on the map':'Couldn\'t find you. Try again outside')},{enableHighAccuracy:true,timeout:20000})}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const r=b.closest('.r[data-i]');if(r)showInfo(+r.dataset.i);const[a,...x]=b.dataset.a.split(':');ACT[a]?.(x.join(':'))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=document.activeElement;if(f?.matches('input,textarea,select')&&!b.contains(f))f.blur();const r=b.closest('.r[data-i]');if(r)showInfo(+r.dataset.i);const[a,...x]=b.dataset.a.split(':');ACT[a]?.(x.join(':'))});
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='spend'){const a=parseFloat($('#amt').value);if(!(a>0))return;const t=nycDay();S.spend.push({id:Math.random().toString(36).slice(2,9),a:Math.round(a*100)/100,l:$('#what').value.trim(),c:$('#cat').value,d:t<T.start?T.start:t>T.end?T.end:t});save('spend');snd('tick');document.activeElement.blur();refresh()}
   if(e.target.id==='pinform'){const n=$('#pinname').value.trim();if(!n)return;const p={id:'pin'+Math.random().toString(36).slice(2,9),n,ll:$('#pop')._ll,d:day};S.pins.push(p);save('pins');$('#pop').hidden=true;refresh();toast(`${n} added to ${D[day].t}`)}});
 document.addEventListener('input',e=>{if(e.target.id==='note'){S.notes[day]=e.target.value;store();clearTimeout(e.target._t);const d=e.target;d._t=setTimeout(()=>save('notes'),700)}});
-document.addEventListener('change',e=>{if(e.target.id==='budget'){S.budget=Math.max(0,+e.target.value||0);save('budget');setTimeout(()=>page())}});
-document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){if(!$('#passed').hidden)$('#passed').hidden=true;else if(tab!=='map')setTab('map');else if(place)ACT.back()}
+document.addEventListener('change',e=>{if(e.target.id==='budget'){S.budget=Math.max(0,+e.target.value||0);e.target.value=S.budget;save('budget');money()}});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape'){if(!$('#pop').hidden){$('#pop').hidden=true;return}if(layers&&tab==='map'&&$('#passed').hidden)return ACT.layers();if(!$('#passed').hidden)$('#passed').hidden=true;else if(tab!=='map')setTab('map');else if(place)ACT.back()}
   if(tab==='map'&&!e.target.closest('#map')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const n=day+(e.key==='ArrowRight'?1:-1);if(D[n])ACT.day(n)}});
 
 /* bottom sheet on phones */
@@ -277,21 +294,27 @@ let sheet=.46;const setSheet=h=>{sheet=h;$('#panel').style.setProperty('--h',`ca
 /* title screen */
 const left=Math.round((at(T.start)-at(nycDay()))/864e5), tix=todayIx();
 $('#when').textContent=left>1?`Touchdown in ${left} days`:left===1?'Touchdown tomorrow':tix>=0?`Today: ${D[tix].t}`:`${D.length} missions, five boroughs`;
-const enter=()=>{$('#title').classList.add('out');setTimeout(()=>$('#title').remove(),700);frame();if(!S.seen){S.seen=true;save('seen')}};
+const enter=()=>{$('#title').classList.add('out');setTimeout(()=>$('#title')?.remove(),700);centre();frame();setTimeout(()=>$('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),6000);if(!S.seen){S.seen=true;save('seen')}};
 
 document.querySelectorAll('#strip .key').forEach((b,i)=>b.innerHTML=ic(i?'chevron-right':'chevron-left'));
 /* see .short in app.css */
 const fit=()=>{const e=document.createElement('i');e.style.cssText='position:fixed;height:env(safe-area-inset-top,0px)';document.body.append(e);const top=e.offsetHeight;e.remove();
   document.documentElement.classList.toggle('short',installed&&top>20&&innerHeight>innerWidth&&Math.abs(screen.height-innerHeight-top)<6)};
 fit();addEventListener('resize',fit);
-setSheet(.46);chrome();strip();detail(1);tools();setInterval(chrome,20000);addEventListener('resize',tools);centre();
+/* iPhone leaves the page shifted up after the keyboard closes */
+addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches('input,textarea,select'))scrollTo(0,0)},80));
+/* phones keep the app asleep for days: catch up on waking, and open today's mission when the date has changed */
+let wxAt=0;function weather(){if(inClaude||Date.now()-wxAt<9e5)return;wxAt=Date.now();fetch('https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.98&current=temperature_2m,precipitation,snowfall&timezone=America%2FNew_York').then(r=>r.json()).then(j=>{const c=j.current;wx=`${Math.round(c.temperature_2m)}°C${c.snowfall>0?', snow':c.precipitation>0?', rain':''}`;chrome()}).catch(()=>{wxAt=0})}
+let seenDay=nycDay();document.addEventListener('visibilitychange',()=>{if(document.hidden)return;weather();const t=nycDay();if(t===seenDay)return chrome();seenDay=t;const i=todayIx();if(i>=0&&tab==='map'){setDay(i);frame()}else refresh()});
+addEventListener('online',()=>{if(installed)offline();weather()});
+setSheet(.46);chrome();strip();detail(1);tools();setInterval(chrome,20000);phone.addEventListener('change',()=>{tools();page();setTimeout(frame,300)});centre();
 (async()=>{ try{await Promise.race([Promise.all(['800 16px Figtree','500 16px Figtree','700 16px "Barlow Condensed"','800 16px "Figtree Extra Bold"','700 16px "Barlow Bold"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])}catch{}
   try{await initMap();blips()}catch(e){console.error(e);toast('The 3D map needs WebGL, which this browser has turned off. Everything else still works.')}
   const b=$('#start');b.disabled=false;b.textContent='Start';document.querySelector('#title .bar').style.visibility='hidden';b.onclick=()=>{snd('tick');enter()};b.focus({preventScroll:true});
   if(S.seen)setTimeout(()=>$('#title')&&!$('#title').classList.contains('out')&&enter(),900);
 })();
 /* live weather where the network allows it; silently absent otherwise */
-if(!inClaude)fetch('https://api.open-meteo.com/v1/forecast?latitude=40.75&longitude=-73.98&current=temperature_2m,precipitation,snowfall&timezone=America%2FNew_York').then(r=>r.json()).then(j=>{const c=j.current;wx=`${Math.round(c.temperature_2m)}°C${c.snowfall>0?', snow':c.precipitation>0?', rain':''}`;chrome()}).catch(()=>{});
+weather();
 /* a new version just took over while the app was opening: load it whole, not half old and half new */
 if(canStore&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(performance.now()<30000&&!document.activeElement?.matches('input,textarea'))location.reload()},{once:true});
 if(canStore)navigator.serviceWorker.register('sw.js').then(()=>offline(installed)).catch(()=>{});
