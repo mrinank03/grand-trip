@@ -47,7 +47,9 @@ function snd(k){ if(!S.sound)return; try{AC??=new AudioContext();AC.resume();
  }catch{} }
 
 /* ---------- mission progress ---------- */
-const key=(i,j)=>i+'-'+j, isDone=(i,j)=>!!S.done[key(i,j)], count=i=>D[i].steps.filter((_,j)=>isDone(i,j)).length, passed=i=>count(i)===D[i].steps.length;
+/* a step added later carries its own id (5th item), so ticks saved against older steps stay where they were */
+const ids=D.map(d=>{let n=0;return d.steps.map(s=>s[4]??String(n++))});
+const key=(i,j)=>i+'-'+ids[i][j], isDone=(i,j)=>!!S.done[key(i,j)], count=i=>D[i].steps.filter((_,j)=>isDone(i,j)).length, passed=i=>count(i)===D[i].steps.length;
 const KEEP=Object.values(P).filter(p=>p.k), spent=(f=()=>1)=>S.spend.filter(f).reduce((a,e)=>a+e.a,0);
 const km=(a,b)=>{const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])/2*k),y=(b[1]-a[1])*k;return Math.hypot(x,y)*6371};
 const walkKm=i=>(G.routes[i]||[]).filter(l=>l.m==='walk').reduce((a,l)=>a+l.km,0);
