@@ -156,7 +156,7 @@ function initMap(){
   map.on('mousedown',()=>{held=0});map.on('touchstart',e=>{clearTimeout(hold);held=0;from=e.point;if(e.points.length===1)hold=setTimeout(()=>ask(e.lngLat,e.point),600)});
   for(const k of ['touchend','touchcancel','dragstart','zoomstart'])map.on(k,()=>clearTimeout(hold));map.on('touchmove',e=>{if(from&&e.point.dist(from)>10)clearTimeout(hold)});
   const hit=p=>map.getLayer('poi')?map.queryRenderedFeatures([[p.x-9,p.y-9],[p.x+9,p.y+9]],{layers:['poi','more']}):[];
-  map.on('click',e=>{if(held){held=0;return}const was=!$('#pop').hidden;$('#pop').hidden=true;const f=hit(e.point)[0];if(f&&!was){snd('tap');openPlace(f.properties.id)}});
+  map.on('click',e=>{if(held){held=0;return}const was=!$('#pop').hidden;$('#pop').hidden=true;const f=hit(e.point)[0];if(f&&!was){snd('tap');go(()=>openPlace(f.properties.id))}});
   map.on('mousemove',e=>{map.getCanvas().style.cursor=hit(e.point).length?'pointer':''});
   let n=0;const prog=$('#load');map.on('sourcedata',()=>{prog.style.width=Math.min(94,4+ ++n*2)+'%'});
   return new Promise(r=>{let ok=0;const f=()=>{if(!ok){ok=1;prog.style.width='100%';r()}};map.once('idle',f);map.once('load',()=>setTimeout(f,2500));setTimeout(f,12000)});
@@ -197,7 +197,7 @@ function placeCard(){ const p=find(place); if(!p){place=null;return mission()}
   const ranked=every().filter(q=>q.id!==p.id).map(q=>[km(p.at,q.at),q]).sort((a,b)=>a[0]*(a[1].x?1:.6)-b[0]*(b[1].x?1:.6)),
     near=[...ranked.filter(x=>x[1].c==='food').slice(0,6),...ranked.filter(x=>x[1].c!=='food').slice(0,6)].sort((a,b)=>a[0]-b[0]), /* six to eat, six to see */ mine=inNYC(), from=mine?me:S.home;
   return `${PH[p.id]?`<div class="ph" style="${photo(p.id)}"></div>`:''}<div class="ttl"><small>${p.pin?'Added by you'+(p.g?'':', '+CAT[p.c][0]):CAT[p.c][0]}${from?`, ${km(from,p.at).toFixed(1)} km from ${mine?'you':'your safehouse'}`:''}</small><h2>${esc(p.n)}</h2></div>
-  <div class="acts">${ext(gmap(p),'Directions'+ic('external-link'))}${p.u?ext(p.u,(p.x?'Website':'Official site')+ic('external-link')):''}${p.pin?`<button data-a="unpin:${p.id}">Delete place</button>`:''}<button data-a="back">Back to ${esc(D[day].t)}</button></div>
+  <div class="acts">${ext(gmap(p),'Directions'+ic('external-link'))}${p.u?ext(p.u,(p.x?'Website':'Official site')+ic('external-link')):''}${p.pin?`<button data-a="unpin:${p.id}">Delete place</button>`:''}<button data-a="mission">See ${esc(D[day].t)}</button></div>
   <p class="lead">${esc(p.d)}${p.x?`${p.a?`. ${esc(p.a)}`:''}`:''}</p>${p.x?'<p class="credit" style="padding-top:8px">From OpenStreetMap. Check it\'s open before you go.</p>':''}
   ${p.pin?`<div class="sec"><h3>Your place</h3><div class="pair"><label>Kind<select id="pkind" data-p="${p.id}">${kindOpts(p.g?'':p.c,p.g)}</select></label><label>Day<select id="pday" data-p="${p.id}">${dayOpts(p.day)}</select></label></div></div>`:!days.length?`<div class="sec"><h3>Part of</h3><p style="padding:10px 0 0;color:var(--soft)">Not in any day yet.</p></div>`:''}
   ${p.s?`<div class="sec"><h3>Getting there</h3><div class="row">${tile('transit')}<div><span style="color:inherit;font-size:16px">${esc(p.s)}</span></div></div></div>`:''}
@@ -262,11 +262,11 @@ function chrome(){
 }
 function strip(){const t=todayIx(),s=$('#days'),x=s.scrollLeft;s.innerHTML=D.map((d,i)=>`<button role="tab" data-a="day:${i}" aria-selected="${i===day}" class="${i===t?'now ':''}${passed(i)?'full':''}" aria-label="${longDay(d)}, ${esc(d.t)}">${fmt(d.d,{weekday:'short'})} ${at(d.d).getUTCDate()}</button>`).join('');s.scrollLeft=x}
 function centre(){const s=$('#days'),b=s.children[day];s.scrollTo({left:b.offsetLeft-s.offsetLeft-s.clientWidth/2+b.offsetWidth/2,behavior:still?'auto':'smooth'})}
-function detail(top){const e=$('#detail'),y=e.scrollTop;e.innerHTML=place?placeCard():mission();e.scrollTop=top?0:y}
+function detail(top){const e=$('#detail'),y=e.scrollTop;e.innerHTML=place?placeCard():mission();e.scrollTop=top?0:y;backBtn()}
 function showInfo(k){const e=$('#info'),x=INFO[k];if(!e||!x)return;pick[tab]=k;e.innerHTML=`${x[2]&&PH[x[2]]?`<div class="pic" style="${photo(x[2])}"></div>`:''}<h2>${esc(x[0])}</h2>${x[1]}`;document.querySelectorAll('#page .r[data-i]').forEach(r=>r.classList.toggle('sel',+r.dataset.i===k))}
-function page(top){const e=$('#page');document.body.dataset.tab=tab;e.hidden=tab==='map';if(tab==='map')return;
+function page(top){const e=$('#page');document.body.dataset.tab=tab;e.hidden=tab==='map';backBtn();if(tab==='map')return;
   const y=e.querySelector('.list')?.scrollTop||0,sx=e.querySelector('.subs')?.scrollLeft||0;INFO=[];const s=SCREEN[sub[tab]||tab]();
-  e.className=s.solo?'solo':'';e.innerHTML=`<header><h1>${s.h}</h1>${SUBS[tab]?`<div class="subs" role="tablist">${SUBS[tab].map(b=>`<button role="tab" aria-selected="${sub[tab]===b[0]}" data-a="sub:${b[0]}">${b[1]}</button>`).join('')}</div>`:''}${s.bar||''}</header><div class="list">${s.list}</div>${INFO.length&&!(small()&&tab==='missions')?'<div class="info" id="info"></div>':''}<div class="foot"><span>${s.n||''}</span><button data-a="tab:map">Back <i class="key" style="font-style:normal">Esc</i></button></div>`;
+  e.className=s.solo?'solo':'';e.innerHTML=`<header><h1>${s.h}</h1>${SUBS[tab]?`<div class="subs" role="tablist">${SUBS[tab].map(b=>`<button role="tab" aria-selected="${sub[tab]===b[0]}" data-a="sub:${b[0]}">${b[1]}</button>`).join('')}</div>`:''}${s.bar||''}</header><div class="list">${s.list}</div>${INFO.length&&!(small()&&tab==='missions')?'<div class="info" id="info"></div>':''}<div class="foot"><span>${s.n||''}</span><button data-a="back">Back <i class="key" style="font-style:normal">Esc</i></button></div>`;
   e.querySelector('.list').scrollTop=top?0:y;const sb=e.querySelector('.subs');if(sb){sb.scrollTo(sx,0);const b=sb.querySelector('[aria-selected=true]'),o=b.offsetLeft-sb.offsetLeft;if(o<sb.scrollLeft||o+b.offsetWidth>sb.scrollLeft+sb.clientWidth)sb.scrollTo(o-40,0)}s.after?.();e.querySelector('.list').scrollTop=top?0:y;if(INFO.length)showInfo(Math.min(pick[tab]??(tab==='missions'?day:0),INFO.length-1))}
 document.addEventListener('mouseover',e=>{if(small())return;const r=e.target.closest?.('#page .r[data-i]');if(r&&pick[tab]!==+r.dataset.i)showInfo(+r.dataset.i)});
 document.addEventListener('focusin',e=>{const r=e.target.closest?.('#page .r[data-i]');if(r)showInfo(+r.dataset.i)});
@@ -289,6 +289,23 @@ function setDay(i){day=i;place=null;stop();map?.getSource('route')?.setData(rout
 function openPlace(id){stop();place=id;if(tab!=='map')setTab('map');detail(1);blips();if(small()&&sheet!==.46)setSheet(.46);const p=find(id);if(p?.at&&map)fly(p.at)}
 function setTab(t){tab=t;stop();$('#toast').classList.remove('on');$('#pop').hidden=true;chrome();page(1);tools()}
 
+/* ---------- back: one step to the screen before, as it was left ---------- */
+let trail=[];
+const snap=()=>({tab,sub:sub[tab],pick:pick[tab],day,place,q,qc,qmax,sheet,y:$(tab==='map'?'#detail':'#page .list')?.scrollTop||0,
+  cam:map&&tab==='map'&&!map.isMoving()?{center:map.getCenter(),zoom:map.getZoom(),bearing:map.getBearing()}:null});
+const alike=(a,b)=>a.tab===b.tab&&a.sub===b.sub&&a.day===b.day&&a.place===b.place;
+/* run something the user asked for, and remember where they were if it took them to another screen */
+const go=f=>{const was=snap();f();if(!alike(was,snap())){trail.push(was);if(trail.length>60)trail.shift()}backBtn()};
+function backBtn(){const v=trail.length>0||!!place||tab!=='map';$('#back').hidden=!v;document.body.classList.toggle('canback',v)}
+function back(){if(!$('#pop').hidden){$('#pop').hidden=true;return}
+  if(endTour){stop();frame();return}
+  stop();const now=snap();let b;while((b=trail.pop())&&alike(b,now));
+  if(!b)b={...now,tab:'map',place:null,y:0,cam:null};
+  const moved=b.day!==day;day=b.day;place=b.place&&find(b.place)?b.place:null;if(b.sub)sub[b.tab]=b.sub;pick[b.tab]=b.pick;q=b.q;qc=b.qc;qmax=b.qmax;
+  setTab(b.tab);if(moved)map?.getSource('route')?.setData(route());strip();if(moved)centre();detail(1);blips();setSheet(b.sheet);
+  $(tab==='map'?'#detail':'#page .list').scrollTop=b.y;
+  if(tab==='map'&&map){if(b.cam)map.easeTo(ease({...b.cam,duration:700}));else if(place)fly(find(place).at);else frame()}}
+
 /* fly-through of the day's stops, in 3D */
 let run=0,endTour=null;const stop=()=>{run++;const f=endTour;endTour=null;f?.()};
 async function tour(){if(!map)return;stop();const my=++run,was=solid,ids=[...new Set(D[day].steps.map(s=>s[1]).filter(Boolean))];if(small())setSheet(.2);set3d(true);
@@ -307,12 +324,12 @@ const ACT={
  search:()=>{snd('tap');if(sub.search!=='find')sub.search='find';setTab('search');if(!q)$('#q').focus()}, qcat:k=>{snd('tap');qc=k;qmax=60;document.querySelectorAll('.chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==='qcat:'+k));results();$('#page .list').scrollTop=0}, qmore:()=>{qmax+=150;results()},
  addq:()=>{lq=q.trim();sub.search='add';page(1);lookup(lq)}, choose:i=>{snd('tap');chosen=+i;found();$('#addform').scrollIntoView({block:'nearest'})},
  offline:()=>offline(), sel:()=>{}, sub:k=>{snd('tap');sub[tab]=k;pick[tab]=0;page(1);if(k==='offline')offline(O.run)},
- tab:t=>{snd('tap');setTab(t)}, step:n=>{const i=day+ +n;if(D[i])ACT.day(i)}, day:i=>{snd('tap');if(tab!=='map')setTab('map');setDay(+i);frame()}, place:id=>{snd('tap');openPlace(id)}, back:()=>{stop();place=null;detail(1);blips();frame()},
+ tab:t=>{snd('tap');setTab(t)}, step:n=>{const i=day+ +n;if(D[i])ACT.day(i)}, day:i=>{snd('tap');if(tab!=='map')setTab('map');setDay(+i);frame()}, place:id=>{snd('tap');openPlace(id)}, back, mission:()=>{stop();place=null;detail(1);blips();frame()},
  frame:()=>{stop();if(small())setSheet(.2);frame()}, tour, cheer,
  done:j=>{const k=key(day,j),was=passed(day);if(S.done[k])delete S.done[k];else{S.done[k]=Date.now();snd('tick')}save('done');refresh();if(!was&&passed(day))setTimeout(cheer,450)},
  got:id=>{if(S.got[id])delete S.got[id];else{S.got[id]=Date.now();snd('tick');toast(`Collected: ${P[id].e}`)}save('got');refresh()},
  book:id=>{S.book[id]?delete S.book[id]:(S.book[id]=1,snd('tick'));save('book');page()}, pack:i=>{S.pack[i]?delete S.pack[i]:(S.pack[i]=1,snd('tick'));save('pack');page()},
- unspend:id=>{S.spend=S.spend.filter(e=>e.id!==id);save('spend');chrome();page()}, unpin:id=>{S.pins=S.pins.filter(p=>p.id!==id);save('pins');place=null;refresh()},
+ unspend:id=>{S.spend=S.spend.filter(e=>e.id!==id);save('spend');chrome();page()}, unpin:id=>{S.pins=S.pins.filter(p=>p.id!==id);save('pins');trail=trail.filter(b=>b.place!==id);back()},
  homehere:()=>{S.home=$('#pop')._ll;save('home');$('#pop').hidden=true;refresh();toast('Safehouse set')}, nohome:()=>{S.home=null;save('home');refresh()}, sethome:()=>{setTab('map');if(small())setSheet(.2);toast(small()?'Press and hold the map where you\'re staying':'Right-click the map where you\'re staying')}, nopop:()=>{$('#pop').hidden=true},
  layers:()=>{snd('tap');layers=!layers;tools()}, cat:k=>{snd('tap');if(on.has(k))on.delete(k);else{on.add(k);reveal([k])}tools();blips()},
  cats:k=>{snd('tap');on.clear();if(k==='all'){kinds().forEach(c=>on.add(c[0]));reveal([...on])}tools();blips()},
@@ -322,17 +339,17 @@ const ACT={
   if(watch!=null)navigator.geolocation.clearWatch(watch);
   watch=navigator.geolocation.watchPosition(p=>{const first=!me;me=[p.coords.longitude,p.coords.latitude];if(!meMark){const el=document.createElement('div');el.className='mk me';el.innerHTML='<b></b>';meMark=new maplibregl.Marker({element:el}).setLngLat(me).addTo(map)}meMark.setLngLat(me);if(first){tools();go()}},e=>{if(!me)toast(e.code===1?'Allow location access to see yourself on the map':'Couldn\'t find you. Try again outside')},{enableHighAccuracy:true,timeout:20000})}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=document.activeElement;if(f?.matches('input,textarea,select')&&!b.contains(f))f.blur();const r=b.closest('.r[data-i]');if(r)showInfo(+r.dataset.i);const[a,...x]=b.dataset.a.split(':');ACT[a]?.(x.join(':'))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=document.activeElement;if(f?.matches('input,textarea,select')&&!b.contains(f))f.blur();const r=b.closest('.r[data-i]');if(r)showInfo(+r.dataset.i);const[a,...x]=b.dataset.a.split(':'),act=()=>ACT[a]?.(x.join(':'));/^(back|unpin|tour)$/.test(a)?act():go(act)});
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='qform')$('#q').blur();
   if(e.target.id==='lookup'){lq=$('#lq').value;$('#lq').blur();lookup(lq)}
-  if(e.target.id==='addform'){const h=hits[chosen],n=$('#aname').value.trim();if(!n)return;const d=$('#aday').value,p=addPlace(n,h.at,$('#akind').value,d===''?null:+d,h.a);snd('tick');document.activeElement.blur();hits=null;chosen=null;lq='';toastLater(`${n} added${d===''?'':' to '+D[d].t}`);openPlace(p.id)}
+  if(e.target.id==='addform'){const h=hits[chosen],n=$('#aname').value.trim();if(!n)return;const d=$('#aday').value,p=addPlace(n,h.at,$('#akind').value,d===''?null:+d,h.a);snd('tick');document.activeElement.blur();hits=null;chosen=null;lq='';toastLater(`${n} added${d===''?'':' to '+D[d].t}`);go(()=>openPlace(p.id))}
   if(e.target.id==='spend'){const a=parseFloat($('#amt').value);if(!(a>0))return;const t=nycDay();S.spend.push({id:Math.random().toString(36).slice(2,9),a:Math.round(a*100)/100,l:$('#what').value.trim(),c:$('#cat').value,d:t<T.start?T.start:t>T.end?T.end:t});save('spend');snd('tick');document.activeElement.blur();refresh()}
-  if(e.target.id==='pinform'){const n=$('#pinname').value.trim();if(!n)return;const d=$('#pinday').value,p=addPlace(n,$('#pop')._ll,$('#pinkind').value,d===''?null:+d,'');$('#pop').hidden=true;refresh();openPlace(p.id);toast(`${n} added${d===''?'':' to '+D[d].t}`)}});
+  if(e.target.id==='pinform'){const n=$('#pinname').value.trim();if(!n)return;const d=$('#pinday').value,p=addPlace(n,$('#pop')._ll,$('#pinkind').value,d===''?null:+d,'');$('#pop').hidden=true;refresh();go(()=>openPlace(p.id));toast(`${n} added${d===''?'':' to '+D[d].t}`)}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;qmax=60;results();$('#page .list').scrollTop=0}if(e.target.id==='lq')lq=e.target.value;if(e.target.id==='note'){S.notes[day]=e.target.value;store();clearTimeout(e.target._t);const d=e.target;d._t=setTimeout(()=>save('notes'),700)}});
 document.addEventListener('change',e=>{if(e.target.id==='pkind'||e.target.id==='pday'){const p=S.pins.find(p=>p.id===e.target.dataset.p);if(!p)return;if(e.target.id==='pkind')p.c=e.target.value;else p.d=e.target.value===''?null:+e.target.value;save('pins');toast(e.target.id==='pday'&&p.d!=null?`${p.n} added to ${D[p.d].t}`:'Saved');setTimeout(()=>{detail();blips()})}if(e.target.id==='budget'){S.budget=Math.max(0,+e.target.value||0);e.target.value=S.budget;save('budget');money()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.id==='q'&&!q)return setTab('map');if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();return ACT.search()}if(e.key==='Escape'){if(!$('#pop').hidden){$('#pop').hidden=true;return}if(layers&&tab==='map'&&$('#passed').hidden)return ACT.layers();if(!$('#passed').hidden)$('#passed').hidden=true;else if(tab!=='map')setTab('map');else if(place)ACT.back()}
-  if(tab==='map'&&!e.target.closest('#map')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const n=day+(e.key==='ArrowRight'?1:-1);if(D[n])ACT.day(n)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.id==='q'&&!q)return back();if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();return go(ACT.search)}if(e.key==='Escape'){if(!$('#pop').hidden){$('#pop').hidden=true;return}if(layers&&tab==='map'&&$('#passed').hidden)return ACT.layers();if(!$('#passed').hidden)$('#passed').hidden=true;else if(!$('#back').hidden)back()}
+  if(tab==='map'&&!e.target.closest('#map')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const n=day+(e.key==='ArrowRight'?1:-1);if(D[n])go(()=>ACT.day(n))}});
 
 /* bottom sheet on phones */
 let sheet=.46;const setSheet=h=>{sheet=h;$('#panel').style.setProperty('--h',`calc(${h*100}% )`);document.body.style.setProperty('--hp',h*100+'vh')};
@@ -345,7 +362,7 @@ const left=Math.round((at(T.start)-at(nycDay()))/864e5), tix=todayIx();
 $('#when').textContent=left>1?`Touchdown in ${left} days`:left===1?'Touchdown tomorrow':tix>=0?`Today: ${D[tix].t}`:`${D.length} missions, five boroughs`;
 const enter=()=>{$('#title').classList.add('out');setTimeout(()=>$('#title')?.remove(),700);centre();frame();setTimeout(()=>$('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),6000);if(!S.seen){S.seen=true;save('seen')}};
 
-$('#find').insertAdjacentHTML('afterbegin',ic('search'));document.querySelectorAll('#strip .key').forEach((b,i)=>b.innerHTML=ic(i?'chevron-right':'chevron-left'));
+$('#find').insertAdjacentHTML('afterbegin',ic('search'));$('#back').insertAdjacentHTML('afterbegin',ic('chevron-left'));document.querySelectorAll('#strip .key').forEach((b,i)=>b.innerHTML=ic(i?'chevron-right':'chevron-left'));
 /* see .short in app.css */
 const fit=()=>{const e=document.createElement('i');e.style.cssText='position:fixed;height:env(safe-area-inset-top,0px)';document.body.append(e);const top=e.offsetHeight;e.remove();
   document.documentElement.classList.toggle('short',installed&&top>20&&innerHeight>innerWidth&&Math.abs(screen.height-innerHeight-top)<6)};

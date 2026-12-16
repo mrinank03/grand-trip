@@ -1,6 +1,6 @@
 /* Offline copy of the app shell. Map parts and photos live in ASSETS, which the page itself fills (see offline() in app.js).
    Bump V after changing fonts or vendor files; rename ASSETS in both files after changing the map or photos. */
-const ASSETS='grand-trip-assets', V='grand-trip-core-9', pad=i=>String(i).padStart(2,'0');
+const ASSETS='grand-trip-assets', V='grand-trip-core-10', pad=i=>String(i).padStart(2,'0');
 const CORE=['./','index.html','app.css','app.js','data.js','geo.js','more.js','photos.js','icons.js','glyphs.js','img/scene.svg','manifest.webmanifest','img/icon.png','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/pmtiles.js',...['Figtree','Barlow-600','BarlowCondensed-700'].map(f=>`fonts/${f}.woff2`)];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==V&&k!==ASSETS)await caches.delete(k);await self.clients.claim()})()));
